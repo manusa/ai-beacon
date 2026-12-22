@@ -2,12 +2,14 @@
 
 AI Beacon was built around a single dashboard watching many machines. One server, any number of agent hosts — your laptop, a workstation, a cloud VM, a Raspberry Pi running a long-form refactor — all reporting into the same view.
 
-This page covers the three parts of that setup: naming machines, pointing them at the same dashboard, and enabling the dashboard to spawn sessions on them.
+This page covers naming machines, pointing them at the same dashboard, how the dashboard orders their sessions, and enabling the dashboard to spawn sessions on them.
 
 - [The one-dashboard, many-agents model](#the-one-dashboard-many-agents-model)
 - [Naming devices](#naming-devices)
   - [Windows and WSL](#windows-and-wsl)
 - [An Oracle per device](#an-oracle-per-device)
+- [How cards are ordered](#how-cards-are-ordered)
+  - [Pinning a session](#pinning-a-session)
 - [Sharing one token across hosts](#sharing-one-token-across-hosts)
 - [Spawning sessions from the dashboard](#spawning-sessions-from-the-dashboard)
   - [Environment of dashboard-started sessions](#environment-of-dashboard-started-sessions)
@@ -67,7 +69,38 @@ ai-beacon session --oracle -- claude
 
 - An Oracle is named `Oracle`, unless you name it on the agent's own command line (`ai-beacon session --oracle -- claude -n FedoraOracle`): then that name shows on its card. Rename it from its card on the dashboard like any other session; it keeps answering to `oracle@<device>`.
 - Other sessions reach it as `oracle@<device>`, for example "tell oracle@workstation to review the open PRs" (see [Inter-session messaging](inter-session-messaging.md)). A label with emoji or spaces also works in its short form (`🐧 nuc-001 (WSL)` is `oracle@nuc-001-wsl`), and a session on a device that runs an Oracle reaches it as plain `oracle`. If a device runs two Oracles, the target is ambiguous and your agent asks which one you mean.
-- On the dashboard the Oracle comes first in its device group and carries an **Oracle** chip. Filters hide it like any other session. A stale Oracle loses its place at the top, and a device without one shows nothing in its place.
+- On the dashboard the Oracle comes first in its device group, after any [pinned sessions](#pinning-a-session), and carries an **Oracle** chip. Filters hide it like any other session. A stale Oracle loses its place at the top, unless you turn off [Needs you first](#how-cards-are-ordered), and a device without one shows nothing in its place.
+
+## How cards are ordered
+
+Devices are listed alphabetically. Within a device, [pinned sessions](#pinning-a-session) come first, then the Oracle, then groups of sessions sharing a worktree, then the other sessions by project, branch and start time.
+
+The **Needs you first** toggle, next to the Auto / Cards / List control, decides whether a status change moves unpinned sessions:
+
+- **On** (default): sessions that need your permission move above the other single cards, and stale ones sink to the bottom. They move back once you answer or the session recovers.
+- **Off**: a card keeps its place when its status changes, and the Oracle keeps its place even when it is stale. The card highlight, the "N need you" badge, the "Needs you" filter and notifications still point you to the sessions that need you.
+
+The "N need you" badge visits sessions in the order they appear on the board. The choice is saved in the browser, so a phone and a desktop can use different settings.
+
+With the toggle on or off, cards can also shift when a session is pinned or unpinned, when one starts or ends, when its project, branch or device changes, when sessions start or stop sharing a worktree, when a collapsed device opens because a session needs you, or when the Auto view switches a device between cards and list.
+
+### Pinning a session
+
+To keep a session at the top of its device, open the **⋮** menu on its card or list row and choose **Pin to top of device**. **Unpin** in the same menu puts it back. A pinned session shows a pin icon next to its name.
+
+- A pinned session never moves because its status changed, whether **Needs you first** is on or off.
+- Several pinned sessions keep the usual order among themselves, with groups that share a worktree first. For a session that shares a worktree the menu says **Pin group to top of device**, because its whole group moves. The group stays on top while any of its sessions is pinned.
+- A filter or a collapsed device still hides a pinned session.
+
+Pins have some limits:
+
+- Only connected sessions started with `ai-beacon session` can be pinned. **Monitor only** sessions can't.
+- Unpinning needs a connected session too. A pinned session that disconnects keeps its place, and you can unpin it once it reconnects.
+- A pin lasts as long as its session. If you exit and start again, even when you resume the conversation, pin it again.
+- Everyone who uses the same dashboard sees the same pins and can change them.
+- The machine running the session needs an ai-beacon version that supports pinning. With an older one the pin shows, but it is lost when the dashboard restarts.
+
+If the dashboard can't reach the session, it shows an error and the card stays where it is.
 
 ## Sharing one token across hosts
 
